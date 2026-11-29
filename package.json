@@ -1,0 +1,16 @@
+{
+  "name": "saude-da-familia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Organização familiar de turnos, remédios e medições de saúde.",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check app.js && node --check supabase-config.js && node --check sw.js",
+    "lint": "node --check server.js && node --check app.js && node --check supabase-config.js && node --check sw.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

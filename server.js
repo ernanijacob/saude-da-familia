@@ -27,13 +27,12 @@ function serve(port) {
     });
   });
   server.once('error', err => {
-    if (err.code === 'EADDRINUSE' && port < 8010) serve(port + 1);
-    else { console.error(err.message); process.exitCode = 1; }
+    console.error(err.message);
+    process.exitCode = 1;
   });
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`Saúde da Família disponível em http://localhost:${port}/`);
-    console.log('Mantenha esta janela aberta. Pressione Ctrl+C para encerrar.');
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`Saúde da Família disponível em http://0.0.0.0:${port}/`);
   });
 }
 
-serve(8000);
+serve(Number(process.env.PORT) || 3000);
