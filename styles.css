@@ -826,6 +826,10 @@ body.dark .med-status-card.is-pending .med-status-bar {
   background: var(--green);
 }
 
+.med-status-card.is-catalog .med-status-bar {
+  background: var(--green);
+}
+
 /* Card Body Layout */
 .med-card-body {
   flex: 1;
@@ -1037,6 +1041,27 @@ body.dark .med-action-btn.done:hover {
   line-height: 1;
 }
 
+.med-card-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.med-action-sep {
+  color: var(--line-strong);
+  font-weight: 700;
+  user-select: none;
+}
+
+.med-delete-link {
+  color: var(--rose);
+}
+
+.med-delete-link:hover {
+  color: var(--rose);
+  background: var(--rose-light);
+}
+
 /* Mobile & Tablet adjustments */
 @media (max-width: 680px) {
   .med-card-body {
@@ -1049,6 +1074,12 @@ body.dark .med-action-btn.done:hover {
   .med-card-action {
     width: 100%;
     margin-top: 2px;
+  }
+
+  .med-card-links {
+    justify-content: flex-end;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
   }
 
   .med-action-btn {
@@ -1271,6 +1302,25 @@ button.badge:active {
 .measurement-filters label {
   min-width: 170px;
   margin: 0;
+}
+
+.med-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.med-filter-field {
+  min-width: 170px;
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .med-filter-actions {
+    width: 100%;
+  }
 }
 
 .measurement-charts-grid {

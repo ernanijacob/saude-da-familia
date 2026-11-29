@@ -1,4 +1,4 @@
-const APP_VERSION = '1.11';
+const APP_VERSION = '1.13';
 const KEY = 'saude-familia-cloud-cache-v1';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -211,14 +211,41 @@ function calendarView() {
 }
 function moveMonth(amount) { calDate.setMonth(calDate.getMonth() + amount); render(); }
 
-function medFilterSelect(id) {
-  return `<select id="${id}" style="width:auto;min-width:150px;margin:0;padding:8px 10px;font-size:12px" aria-label="Filtrar remédios por pessoa" onchange="setMedFilter(this.value)"><option value="">Todas as pessoas</option>${sortByName(db.people).map(p => `<option value="${p.id}" ${medFilterPerson === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+function medFilterSelect(id, withLabel = false) {
+  const select = `<select id="${id}"${withLabel ? '' : ' style="width:auto;min-width:150px;margin:0;padding:8px 10px;font-size:12px"'} aria-label="Filtrar remédios por pessoa" onchange="setMedFilter(this.value)"><option value="">Todas as pessoas</option>${sortByName(db.people).map(p => `<option value="${p.id}" ${medFilterPerson === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+  return withLabel ? `<label class="med-filter-field">Pessoa${select}</label>` : select;
 }
 function medsView() {
   const meds = sortMedications(db.medications), filtered = medFilterPerson ? meds.filter(m => m.personId === medFilterPerson) : meds;
-  const rows = filtered.map(m => `<tr><td><b>${esc(m.name)}</b><br><small class="muted">${esc(m.instructions || '')}</small></td><td>${esc(personName(m.personId))}</td><td>${esc(m.dose)}</td><td>${esc(m.time || '—')}<br><small>${esc(m.period || '')}</small>${m.continuous ? '<br><span class="badge done">Uso contínuo</span>' : ''}</td><td><button onclick="medModal('${m.id}')" title="Alterar remédio">Alterar</button> · <button onclick="deleteMedication('${m.id}')" title="Excluir">Excluir</button></td></tr>`).join('');
+  const cards = filtered.map(m => {
+    const periodClass = ({ 'Manhã': 'med-period-manha', 'Tarde': 'med-period-tarde', 'Noite': 'med-period-noite' })[m.period] || '';
+    return `<div class="med-status-card is-catalog">
+      <div class="med-status-bar" aria-hidden="true"></div>
+      <div class="med-card-body">
+        <div class="med-card-info">
+          <div class="med-card-header">
+            <span class="med-card-title">${esc(m.name)}</span>
+            ${m.period ? `<span class="med-period-badge ${periodClass}">${medicationIcon(m.period)} ${esc(m.period)}</span>` : ''}
+          </div>
+          <div class="med-card-meta">
+            <span class="med-meta-item">👤 <strong>${esc(personName(m.personId))}</strong></span>
+            <span class="med-meta-sep">•</span>
+            <span class="med-meta-item">Dose: <strong>${esc(m.dose)}</strong></span>
+            ${m.time ? `<span class="med-meta-sep">•</span><span class="med-meta-item">⏰ <strong>${esc(m.time)}</strong></span>` : ''}
+            ${m.continuous ? `<span class="med-meta-sep">•</span><span class="med-meta-badge">Uso contínuo</span>` : m.endDate ? `<span class="med-meta-sep">•</span><span class="med-meta-badge">Até ${dateFmt(m.endDate)}</span>` : ''}
+          </div>
+          ${m.instructions ? `<div class="med-card-instruction"><span class="med-instruction-icon">📋</span><span>${esc(m.instructions)}</span></div>` : ''}
+        </div>
+        <div class="med-card-action med-card-links">
+          <button type="button" class="text-button" onclick="medModal('${m.id}')" title="Alterar remédio">Alterar</button>
+          <span class="med-action-sep" aria-hidden="true">·</span>
+          <button type="button" class="text-button med-delete-link" onclick="deleteMedication('${m.id}')" title="Excluir">Excluir</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
   return `<div class="welcome"><div><p class="eyebrow">ROTINA DE CUIDADO</p><h2>Remédios com atenção e carinho.</h2><p>Consulte e gerencie os remédios cadastrados.</p></div><button class="primary" onclick="medModal()">＋ Cadastrar remédio</button></div>
-  <section class="card"><div class="card-head" style="flex-wrap:wrap"><h3>Lista de remédios cadastrados</h3><div class="med-table-actions" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px">${medFilterSelect('med-person-filter-table')}<button class="secondary" onclick="exportMedicationsImage()">⇧ Exportar imagem</button></div></div>${!meds.length ? '<div class="empty">Nenhum cadastro ainda.</div>' : !filtered.length ? '<div class="empty">Nenhum remédio cadastrado para esta pessoa.</div>' : `<table class="table"><thead><tr><th>REMÉDIO</th><th>PESSOA</th><th>DOSE</th><th>HORÁRIO / PERÍODO</th><th>AÇÕES</th></tr></thead><tbody>${rows}</tbody></table>`}</section>`;
+  <section class="card"><div class="card-head" style="flex-wrap:wrap"><h3>Lista de remédios cadastrados</h3><div class="med-table-actions med-filter-actions">${medFilterSelect('med-person-filter-table', true)}<button class="secondary" onclick="exportMedicationsImage()">⇧ Exportar imagem</button></div></div>${!meds.length ? '<div class="empty">Nenhum cadastro ainda.</div>' : !filtered.length ? '<div class="empty">Nenhum remédio cadastrado para esta pessoa.</div>' : `<div class="med-cards-list">${cards}</div>`}</section>`;
 }function setMedFilter(personId) { medFilterPerson = personId; render(); }
 
 function measurementsView() {
