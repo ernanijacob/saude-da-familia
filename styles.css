@@ -830,6 +830,14 @@ body.dark .med-status-card.is-pending .med-status-bar {
   background: var(--green);
 }
 
+.med-status-card.is-measurement.is-bp .med-status-bar {
+  background: var(--green);
+}
+
+.med-status-card.is-measurement.is-glucose .med-status-bar {
+  background: var(--blue);
+}
+
 /* Card Body Layout */
 .med-card-body {
   flex: 1;
@@ -898,6 +906,18 @@ body.dark .med-period-tarde {
 }
 
 .med-period-noite {
+  background: var(--blue-light);
+  color: var(--blue);
+  border-color: var(--blue-border);
+}
+
+.med-period-badge.measure-bp {
+  background: var(--green-light);
+  color: var(--green);
+  border-color: var(--green-border);
+}
+
+.med-period-badge.measure-glucose {
   background: var(--blue-light);
   color: var(--blue);
   border-color: var(--blue-border);

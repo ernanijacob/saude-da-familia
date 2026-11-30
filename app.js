@@ -1,4 +1,4 @@
-const APP_VERSION = '1.13';
+const APP_VERSION = '1.14';
 const KEY = 'saude-familia-cloud-cache-v1';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -249,7 +249,40 @@ function medsView() {
 }function setMedFilter(personId) { medFilterPerson = personId; render(); }
 
 function measurementsView() {
-  return `<div class="welcome"><div><p class="eyebrow">ACOMPANHAMENTO DE SAÚDE</p><h2>Pequenos registros, mais cuidado.</h2><p>Acompanhe a pressão arterial e a glicemia ao longo do tempo.</p></div><button class="primary" onclick="measureModal()">＋ Registrar medição</button></div><section class="card"><div class="card-head"><div><h3>Visão mensal</h3><p>Medições de ${esc(measurementMonthLabel())}</p></div><div class="measurement-filters"><label>Pessoa<select id="chart-person"><option value="" ${measurementPerson ? '' : 'selected'}>Todas as pessoas</option>${sortByName(db.people).map(p => `<option value="${p.id}" ${measurementPerson === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label><label>Mês e ano<input id="chart-month" type="month" value="${esc(measurementMonth)}"></label></div></div><div class="measurement-charts-grid"><div class="measurement-chart-box"><div class="chart-box-header"><div class="chart-title-wrap"><h4>Pressão arterial (Sistólica)</h4><span class="chart-unit-badge">mmHg</span></div><div class="chart-legend"><span><i class="legend-dot"></i> Pressão sistólica</span></div></div><div class="chart-wrap"><canvas id="bp-chart" role="img" aria-label="Gráfico mensal de pressão sistólica. Toque em um ponto para ver a medição."></canvas><div class="chart-tooltip" id="bp-chart-tooltip" role="status" aria-live="polite" hidden></div></div><p class="chart-hint">Toque em um ponto do gráfico para ver o valor exato.</p></div><div class="measurement-chart-box"><div class="chart-box-header"><div class="chart-title-wrap"><h4>Glicemia</h4><span class="chart-unit-badge blue">mg/dL</span></div><div class="chart-legend"><span><i class="legend-dot blue"></i> Glicemia</span></div></div><div class="chart-wrap"><canvas id="glucose-chart" role="img" aria-label="Gráfico mensal de glicemia. Toque em um ponto para ver a medição."></canvas><div class="chart-tooltip" id="glucose-chart-tooltip" role="status" aria-live="polite" hidden></div></div><p class="chart-hint">Toque em um ponto do gráfico para ver o valor exato.</p></div></div></section><section class="card"><div class="card-head" style="flex-wrap:wrap"><div><h3>Histórico de medições</h3><p>Os registros mais recentes aparecem primeiro.</p></div><div class="med-table-actions" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px"><button class="secondary" onclick="exportMeasurementsImage()">▧ Exportar imagem</button><button class="secondary" onclick="exportMeasurementsPdf()">⇩ Exportar PDF</button></div></div>${filteredMeasurements().length ? `<table class="table"><thead><tr><th>DATA</th><th>PESSOA</th><th>TIPO</th><th>VALOR</th><th>OBSERVAÇÃO</th><th></th></tr></thead><tbody>${filteredMeasurements().map(m => `<tr><td>${dateFmt(m.date)}<br><small>${esc(m.time || '')}</small></td><td>${esc(personName(m.personId))}</td><td>${m.type === 'bp' ? 'Pressão' : 'Glicemia'}</td><td><b>${m.type === 'bp' ? `${m.sys}/${m.dia} mmHg` : `${m.value} mg/dL`}</b></td><td>${esc(m.note || '—')}</td><td><button onclick="measureModal('${m.id}')">Alterar</button> · <button onclick="deleteMeasurement('${m.id}')">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhuma medição encontrada para os filtros selecionados.</div>'}<p class="tiny">Os gráficos servem para acompanhar registros e não substituem orientação de um profissional de saúde.</p></section>`;
+  const measurements = filteredMeasurements();
+  const cards = measurements.map(m => {
+    const isBp = m.type === 'bp';
+    const typeLabel = isBp ? 'Pressão' : 'Glicemia';
+    const icon = isBp ? '🩺' : '🩸';
+    const valueFormatted = isBp
+      ? `${m.sys}/${m.dia} <small style="font-size:0.82em;font-weight:600;color:var(--muted)">mmHg</small>`
+      : `${m.value} <small style="font-size:0.82em;font-weight:600;color:var(--muted)">mg/dL</small>`;
+    const note = (m.note || '').trim();
+    return `<div class="med-status-card is-catalog is-measurement ${isBp ? 'is-bp' : 'is-glucose'}">
+      <div class="med-status-bar" aria-hidden="true"></div>
+      <div class="med-card-body">
+        <div class="med-card-info">
+          <div class="med-card-header">
+            <span class="med-card-title">${valueFormatted}</span>
+            <span class="med-period-badge ${isBp ? 'measure-bp' : 'measure-glucose'}">${icon} ${typeLabel}</span>
+          </div>
+          <div class="med-card-meta">
+            <span class="med-meta-item">👤 <strong>${esc(personName(m.personId))}</strong></span>
+            <span class="med-meta-sep">•</span>
+            <span class="med-meta-item">📅 ${dateFmt(m.date)}</span>
+            ${m.time ? `<span class="med-meta-sep">•</span><span class="med-meta-item">⏰ <strong>${esc(m.time)}</strong></span>` : ''}
+          </div>
+          ${note && note !== '—' ? `<div class="med-card-instruction"><span class="med-instruction-icon">📋</span><span>${esc(note)}</span></div>` : ''}
+        </div>
+        <div class="med-card-action med-card-links">
+          <button type="button" class="text-button" onclick="measureModal('${m.id}')" title="Alterar medição">Alterar</button>
+          <span class="med-action-sep" aria-hidden="true">·</span>
+          <button type="button" class="text-button med-delete-link" onclick="deleteMeasurement('${m.id}')" title="Excluir">Excluir</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="welcome"><div><p class="eyebrow">ACOMPANHAMENTO DE SAÚDE</p><h2>Pequenos registros, mais cuidado.</h2><p>Acompanhe a pressão arterial e a glicemia ao longo do tempo.</p></div><button class="primary" onclick="measureModal()">＋ Registrar medição</button></div><section class="card"><div class="card-head"><div><h3>Visão mensal</h3><p>Medições de ${esc(measurementMonthLabel())}</p></div><div class="measurement-filters"><label>Pessoa<select id="chart-person"><option value="" ${measurementPerson ? '' : 'selected'}>Todas as pessoas</option>${sortByName(db.people).map(p => `<option value="${p.id}" ${measurementPerson === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label><label>Mês e ano<input id="chart-month" type="month" value="${esc(measurementMonth)}"></label></div></div><div class="measurement-charts-grid"><div class="measurement-chart-box"><div class="chart-box-header"><div class="chart-title-wrap"><h4>Pressão arterial (Sistólica)</h4><span class="chart-unit-badge">mmHg</span></div><div class="chart-legend"><span><i class="legend-dot"></i> Pressão sistólica</span></div></div><div class="chart-wrap"><canvas id="bp-chart" role="img" aria-label="Gráfico mensal de pressão sistólica. Toque em um ponto para ver a medição."></canvas><div class="chart-tooltip" id="bp-chart-tooltip" role="status" aria-live="polite" hidden></div></div><p class="chart-hint">Toque em um ponto do gráfico para ver o valor exato.</p></div><div class="measurement-chart-box"><div class="chart-box-header"><div class="chart-title-wrap"><h4>Glicemia</h4><span class="chart-unit-badge blue">mg/dL</span></div><div class="chart-legend"><span><i class="legend-dot blue"></i> Glicemia</span></div></div><div class="chart-wrap"><canvas id="glucose-chart" role="img" aria-label="Gráfico mensal de glicemia. Toque em um ponto para ver a medição."></canvas><div class="chart-tooltip" id="glucose-chart-tooltip" role="status" aria-live="polite" hidden></div></div><p class="chart-hint">Toque em um ponto do gráfico para ver o valor exato.</p></div></div></section><section class="card"><div class="card-head" style="flex-wrap:wrap"><div><h3>Histórico de medições</h3><p>Os registros mais recentes aparecem primeiro.</p></div><div class="med-table-actions" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px"><button class="secondary" onclick="exportMeasurementsImage()">▧ Exportar imagem</button><button class="secondary" onclick="exportMeasurementsPdf()">⇩ Exportar PDF</button></div></div>${cards ? `<div class="med-cards-list">${cards}</div>` : '<div class="empty">Nenhuma medição encontrada para os filtros selecionados.</div>'}<p class="tiny">Os gráficos servem para acompanhar registros e não substituem orientação de um profissional de saúde.</p></section>`;
 }
 
 function measurementMonthLabel() {
