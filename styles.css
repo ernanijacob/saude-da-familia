@@ -1566,6 +1566,19 @@ body.dark .legend-dot.blue {
   font-size: 1.5rem;
 }
 
+.splash-version {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  padding: 3px 12px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
 .update-banner {
   position: fixed;
   top: 12px;

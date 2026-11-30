@@ -1,4 +1,4 @@
-const APP_VERSION = '1.14';
+const APP_VERSION = '1.15';
 const KEY = 'saude-familia-cloud-cache-v1';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -12,6 +12,7 @@ const fresh = () => ({ users: [], people: [], shifts: {}, medications: [], doses
 let db = (() => { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return fresh(); } })();
 let current = null, page = 'inicio', calDate = new Date(), authMode = 'login', medFilterPerson = '', measurementPerson = '', measurementMonth = todayISO().slice(0, 7);
 let currentFontSize = localStorage.getItem('saude-familia-font-size') || 'normal';
+if ($('#splash-version')) $('#splash-version').textContent = `Versão ${APP_VERSION}`;
 
 function applyFontSize(size) {
   currentFontSize = size;
