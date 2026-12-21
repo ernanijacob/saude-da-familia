@@ -1,4 +1,4 @@
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 const KEY = 'saude-familia-cloud-cache-v1';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -293,48 +293,199 @@ function measurementMonthLabel() {
 function filteredMeasurements() {
   return db.measurements.filter(m => (!measurementPerson || m.personId === measurementPerson) && (m.date || '').startsWith(measurementMonth)).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
 }
-function measurementReportRows() {
-  return filteredMeasurements().map(m => ({
+function measurementReportGroups() {
+  const mapRow = m => ({
     date: `${dateFmt(m.date)}${m.time ? ' · ' + m.time : ''}`,
     person: personName(m.personId),
     type: m.type === 'bp' ? 'Pressão arterial' : 'Glicemia',
     value: m.type === 'bp' ? `${m.sys}/${m.dia} mmHg` : `${m.value} mg/dL`,
-    note: m.note || '—'
-  }));
+    note: (m.note || '').trim() || '—'
+  });
+  const all = filteredMeasurements();
+  return {
+    bp: all.filter(m => m.type === 'bp').map(mapRow),
+    glucose: all.filter(m => m.type !== 'bp').map(mapRow)
+  };
 }
 function reportFilterLabel() {
   const personLabel = measurementPerson ? personName(measurementPerson) : 'Todas as pessoas';
   return `${personLabel} · ${measurementMonthLabel()}`;
 }
 function exportMeasurementsImage() {
-  const rows = measurementReportRows(), bpChart = $('#bp-chart'), glucoseChart = $('#glucose-chart'), canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-  canvas.width = 1200; canvas.height = 560 + Math.max(rows.length, 1) * 58;
-  ctx.fillStyle = '#f5f7f2'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#24352e'; ctx.font = 'bold 34px sans-serif'; ctx.fillText('Histórico de medições', 42, 54);
-  ctx.fillStyle = '#77857e'; ctx.font = '18px sans-serif'; ctx.fillText(`${reportFilterLabel()}`, 42, 84);
-  if (bpChart && bpChart.width && glucoseChart && glucoseChart.width) {
-    ctx.drawImage(bpChart, 35, 105, 555, 270);
-    ctx.drawImage(glucoseChart, 610, 105, 555, 270);
-  } else if (bpChart && bpChart.width) {
-    ctx.drawImage(bpChart, 35, 105, 1130, 270);
-  } else if (glucoseChart && glucoseChart.width) {
-    ctx.drawImage(glucoseChart, 35, 105, 1130, 270);
+  const { bp, glucose } = measurementReportGroups();
+  const bpChart = $('#bp-chart'), glucoseChart = $('#glucose-chart');
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  const width = 1200, padX = 40, cardW = width - padX * 2, gap = 24;
+  const colDate = padX + 22, colPerson = padX + 225, colValue = padX + 490, colNote = padX + 675;
+  const noteMaxW = cardW - (colNote - padX) - 22;
+
+  ctx.font = '14px sans-serif';
+  const wrapText = (value, maxW) => {
+    const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return ['—'];
+    const lines = [];
+    let line = '';
+    words.forEach(word => {
+      const next = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(next).width > maxW) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    });
+    if (line) lines.push(line);
+    return lines;
+  };
+  const prepareRows = rows => rows.map(row => {
+    const noteLines = wrapText(row.note, noteMaxW);
+    return { ...row, noteLines, height: Math.max(48, 28 + noteLines.length * 19) };
+  });
+  const bpRows = prepareRows(bp);
+  const glucoseRows = prepareRows(glucose);
+
+  const hasBpChart = Boolean(bpChart && bpChart.width && bpChart.height);
+  const hasGlucoseChart = Boolean(glucoseChart && glucoseChart.width && glucoseChart.height);
+  const hasAnyChart = hasBpChart || hasGlucoseChart;
+  const chartCardH = hasAnyChart ? 302 : 0;
+
+  const sectionHeight = rows => 58 + 38 + (rows.length ? rows.reduce((sum, r) => sum + r.height, 0) : 56) + 14;
+  const totalH = 108 + (hasAnyChart ? chartCardH + gap : 0) + sectionHeight(bpRows) + gap + sectionHeight(glucoseRows) + 64;
+
+  canvas.width = width;
+  canvas.height = totalH;
+  ctx.fillStyle = '#f5f7f2';
+  ctx.fillRect(0, 0, width, totalH);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText('Histórico de medições', padX, 54);
+  ctx.fillStyle = '#475569';
+  ctx.font = '18px sans-serif';
+  ctx.fillText(reportFilterLabel(), padX, 84);
+
+  let y = 108;
+  const drawChartCard = (x, w, title, chartCanvas, accent, border) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, chartCardH, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(title, x + 20, y + 32);
+    ctx.drawImage(chartCanvas, x + 16, y + 46, w - 32, chartCardH - 60);
+  };
+
+  if (hasBpChart && hasGlucoseChart) {
+    const halfW = (cardW - gap) / 2;
+    drawChartCard(padX, halfW, 'Pressão arterial (Sistólica) · mmHg', bpChart, '#065f46', '#a7f3d0');
+    drawChartCard(padX + halfW + gap, halfW, 'Glicemia · mg/dL', glucoseChart, '#0369a1', '#bae6fd');
+    y += chartCardH + gap;
+  } else if (hasBpChart) {
+    drawChartCard(padX, cardW, 'Pressão arterial (Sistólica) · mmHg', bpChart, '#065f46', '#a7f3d0');
+    y += chartCardH + gap;
+  } else if (hasGlucoseChart) {
+    drawChartCard(padX, cardW, 'Glicemia · mg/dL', glucoseChart, '#0369a1', '#bae6fd');
+    y += chartCardH + gap;
   }
-  let y = 410; ctx.fillStyle = '#27735a'; ctx.font = 'bold 16px sans-serif'; ctx.fillText('DATA', 45, y); ctx.fillText('PESSOA', 235, y); ctx.fillText('TIPO', 460, y); ctx.fillText('VALOR', 690, y); ctx.fillText('OBSERVAÇÃO', 870, y); y += 16;
-  if (!rows.length) { ctx.fillStyle = '#77857e'; ctx.font = '15px sans-serif'; ctx.fillText('Nenhuma medição registrada.', 45, y + 26); y += 45; }
-  rows.forEach((row, index) => { y += 12; ctx.fillStyle = index % 2 ? '#ffffff' : '#edf1ea'; ctx.fillRect(35, y, 1130, 48); ctx.fillStyle = '#24352e'; ctx.font = '14px sans-serif'; ctx.fillText(row.date, 45, y + 29); ctx.fillText(row.person.slice(0, 24), 235, y + 29); ctx.fillText(row.type, 460, y + 29); ctx.font = 'bold 14px sans-serif'; ctx.fillText(row.value, 690, y + 29); ctx.font = '14px sans-serif'; ctx.fillText(row.note.slice(0, 35), 870, y + 29); y += 48; });
-  y += 28; ctx.fillStyle = '#77857e'; ctx.font = '12px sans-serif'; ctx.fillText('Os gráficos ajudam a acompanhar os registros e não substituem orientação profissional.', 42, y);
+
+  const drawSection = (title, rows, accent, border, softBg, emptyText) => {
+    const h = sectionHeight(rows);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(padX, y, cardW, h, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = softBg;
+    ctx.beginPath();
+    ctx.roundRect(padX + 1, y + 1, cardW - 2, 56, [15, 15, 0, 0]);
+    ctx.fill();
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(padX + 1, y + 14, 6, 28);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(title, padX + 22, y + 36);
+
+    const countLabel = `${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = accent;
+    ctx.fillText(countLabel, padX + cardW - 22, y + 34);
+    ctx.textAlign = 'left';
+
+    let rowY = y + 58;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(padX + 1, rowY, cardW - 2, 38);
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('DATA', colDate, rowY + 24);
+    ctx.fillText('PESSOA', colPerson, rowY + 24);
+    ctx.fillText('VALOR', colValue, rowY + 24);
+    ctx.fillText('OBSERVAÇÃO', colNote, rowY + 24);
+    rowY += 38;
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    if (!rows.length) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '15px sans-serif';
+      ctx.fillText(emptyText, colDate, rowY + 33);
+    } else {
+      rows.forEach((row, index) => {
+        if (index % 2 === 1) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(padX + 1, rowY, cardW - 2, row.height);
+        }
+        ctx.beginPath();
+        ctx.moveTo(padX + 1, rowY);
+        ctx.lineTo(padX + cardW - 1, rowY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '14px sans-serif';
+        ctx.fillText(row.date, colDate, rowY + 29, colPerson - colDate - 12);
+        ctx.fillText(row.person, colPerson, rowY + 29, colValue - colPerson - 12);
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillStyle = accent;
+        ctx.fillText(row.value, colValue, rowY + 29, colNote - colValue - 12);
+        ctx.font = '14px sans-serif';
+        ctx.fillStyle = '#334155';
+        row.noteLines.forEach((line, lineIdx) => {
+          ctx.fillText(line, colNote, rowY + 29 + lineIdx * 19, noteMaxW);
+        });
+        rowY += row.height;
+      });
+    }
+
+    y += h + gap;
+  };
+
+  drawSection('Pressão arterial', bpRows, '#065f46', '#a7f3d0', '#ecfdf5', 'Nenhuma medição de pressão registrada neste período.');
+  drawSection('Glicemia', glucoseRows, '#0369a1', '#bae6fd', '#e0f2fe', 'Nenhuma medição de glicemia registrada neste período.');
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '13px sans-serif';
+  ctx.fillText('Os gráficos ajudam a acompanhar os registros e não substituem orientação profissional.', padX, y + 12);
+
   canvas.toBlob(blob => download(blob, `medicoes-${measurementMonth}.png`));
 }
 function exportMeasurementsPdf() {
   const popup = window.open('', '_blank');
   if (!popup) { toast('Permita a abertura da janela para exportar o PDF.'); return; }
-  const rows = measurementReportRows(), bpChart = $('#bp-chart'), glucoseChart = $('#glucose-chart');
+  const { bp, glucose } = measurementReportGroups();
+  const bpChart = $('#bp-chart'), glucoseChart = $('#glucose-chart');
   const bpImage = bpChart ? bpChart.toDataURL('image/png') : '';
   const glucoseImage = glucoseChart ? glucoseChart.toDataURL('image/png') : '';
-  const tableRows = rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.person)}</td><td>${esc(r.type)}</td><td>${esc(r.value)}</td><td>${esc(r.note)}</td></tr>`).join('');
+  const renderTableRows = (rows, emptyText, valueClass) => rows.length
+    ? rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.person)}</td><td class="${valueClass}"><b>${esc(r.value)}</b></td><td>${esc(r.note)}</td></tr>`).join('')
+    : `<tr><td colspan="4" class="empty-cell">${esc(emptyText)}</td></tr>`;
+  const countText = rows => `${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`;
   popup.document.open();
-  popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de medições</title><style>body{font:12px Arial,sans-serif;color:#24352e;margin:28px}h1{font-size:24px;margin:0 0 6px}.sub{color:#66736b;margin-bottom:18px}.charts-pdf{display:flex;gap:16px;margin:12px 0 20px}.charts-pdf img{display:block;width:100%;max-height:260px;object-fit:contain}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #dce3dc}th{color:#27735a;font-size:10px}footer{margin-top:20px;color:#66736b;font-size:10px}.no-print{margin:0 0 18px;padding:8px 14px}@media print{body{margin:12mm}.no-print{display:none}tr{break-inside:avoid}}</style></head><body><button class="no-print" onclick="window.print()">Imprimir ou salvar como PDF</button><h1>Histórico de medições</h1><div class="sub">${esc(reportFilterLabel())}</div><div class="charts-pdf">${bpImage ? `<div style="flex:1"><img alt="Gráfico de pressão arterial" src="${bpImage}"></div>` : ''}${glucoseImage ? `<div style="flex:1"><img alt="Gráfico de glicemia" src="${glucoseImage}"></div>` : ''}</div><table><thead><tr><th>DATA</th><th>PESSOA</th><th>TIPO</th><th>VALOR</th><th>OBSERVAÇÃO</th></tr></thead><tbody>${tableRows || '<tr><td colspan="5">Nenhuma medição registrada.</td></tr>'}</tbody></table><footer>Os gráficos ajudam a acompanhar os registros e não substituem orientação profissional.</footer><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+  popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de medições</title><style>*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#0f172a;background:#fff;margin:28px;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:24px;margin:0 0 4px}.sub{color:#475569;font-size:13px;margin-bottom:18px}.charts-pdf{display:flex;gap:14px;margin:0 0 20px}.chart-card{flex:1;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;background:#fff}.chart-card.bp{border-color:#a7f3d0}.chart-card.glucose{border-color:#bae6fd}.chart-card h2{font-size:13px;margin:0 0 8px}.chart-card.bp h2{color:#065f46}.chart-card.glucose h2{color:#0369a1}.chart-card img{display:block;width:100%;max-height:240px;object-fit:contain}.report-card{border:1.5px solid #cbd5e1;border-radius:12px;overflow:hidden;margin-bottom:18px;background:#fff}.report-card.bp{border-color:#a7f3d0}.report-card.glucose{border-color:#bae6fd}.report-card-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #e2e8f0}.report-card.bp .report-card-head{background:#ecfdf5;border-left:5px solid #065f46;color:#065f46}.report-card.glucose .report-card-head{background:#e0f2fe;border-left:5px solid #0369a1;color:#0369a1}.report-card-head h2{font-size:14px;margin:0}.report-card-head span{font-size:11px;font-weight:700}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top}th{font-size:10px;background:#f8fafc;letter-spacing:.03em}.report-card.bp th{color:#065f46}.report-card.glucose th{color:#0369a1}tr:last-child td{border-bottom:0}tr:nth-child(even) td{background:#f8fafc}.val-bp{color:#065f46;white-space:nowrap}.val-glucose{color:#0369a1;white-space:nowrap}.empty-cell{color:#64748b;padding:14px 12px}footer{margin-top:16px;color:#64748b;font-size:10px}.no-print{margin:0 0 18px;padding:8px 14px}@media print{body{margin:12mm}.no-print{display:none}.chart-card,.report-card{break-inside:avoid}tr{break-inside:avoid}}</style></head><body><button class="no-print" onclick="window.print()">Imprimir ou salvar como PDF</button><h1>Histórico de medições</h1><div class="sub">${esc(reportFilterLabel())}</div>${(bpImage || glucoseImage) ? `<div class="charts-pdf">${bpImage ? `<div class="chart-card bp"><h2>Pressão arterial (Sistólica) · mmHg</h2><img alt="Gráfico de pressão arterial" src="${bpImage}"></div>` : ''}${glucoseImage ? `<div class="chart-card glucose"><h2>Glicemia · mg/dL</h2><img alt="Gráfico de glicemia" src="${glucoseImage}"></div>` : ''}</div>` : ''}<section class="report-card bp"><div class="report-card-head"><h2>Pressão arterial</h2><span>${countText(bp)}</span></div><table><thead><tr><th style="width:20%">DATA</th><th style="width:24%">PESSOA</th><th style="width:18%">VALOR</th><th>OBSERVAÇÃO</th></tr></thead><tbody>${renderTableRows(bp, 'Nenhuma medição de pressão registrada neste período.', 'val-bp')}</tbody></table></section><section class="report-card glucose"><div class="report-card-head"><h2>Glicemia</h2><span>${countText(glucose)}</span></div><table><thead><tr><th style="width:20%">DATA</th><th style="width:24%">PESSOA</th><th style="width:18%">VALOR</th><th>OBSERVAÇÃO</th></tr></thead><tbody>${renderTableRows(glucose, 'Nenhuma medição de glicemia registrada neste período.', 'val-glucose')}</tbody></table></section><footer>Os gráficos ajudam a acompanhar os registros e não substituem orientação profissional.</footer><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
   popup.document.close();
 }
 

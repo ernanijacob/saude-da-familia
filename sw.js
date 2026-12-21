@@ -1,4 +1,4 @@
-const CACHE = 'saude-familia-v54';
+const CACHE = 'saude-familia-v55';
 const FILES = ['./', './index.html', './styles.css', './app.js', './supabase-config.js', './manifest.webmanifest', './icon.svg', './icon-saude.svg'];
 const NETWORK_TIMEOUT_MS = 2500;
 
